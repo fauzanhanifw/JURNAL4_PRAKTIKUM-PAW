@@ -25,7 +25,7 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        // 2. Akun Mahasiswa Default
+        // 2. Akun Mahasiswa Pertama
         $mahasiswa1 = User::updateOrCreate(
             ['email' => 'mahasiswa@celoe.test'],
             [
@@ -36,7 +36,7 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        // 3. Mata Kuliah Dasar (Modul 3)
+        // 3. Mata Kuliah Pertama
         $course1 = MataKuliah::updateOrCreate(
             ['kode_mk' => 'IF301'],
             [
@@ -48,20 +48,133 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        // 4. Daftarkan Mahasiswa ke Mata Kuliah Pertama (status approved)
+        // 4. Daftarkan Mahasiswa Pertama ke Mata Kuliah Pertama
         $course1->students()->syncWithoutDetaching([
             $mahasiswa1->id => ['status' => 'approved'],
         ]);
 
         // 5. Tambahkan Materi Contoh
         Material::updateOrCreate(
-            ['course_id' => $course1->id, 'minggu_ke' => 1, 'urutan' => 1],
+            [
+                'course_id' => $course1->id,
+                'minggu_ke' => 1,
+                'urutan' => 1,
+            ],
             [
                 'judul' => 'Pengenalan Arsitektur MVC & Routing di Laravel 12',
                 'konten' => 'Mempelajari alur HTTP Request, Route Middleware, Controller, dan pembuatan View menggunakan Blade Template.',
             ]
         );
 
-        // TODO 8: Tambahkan minimal 2 mata kuliah lagi dengan semester berbeda, 1 mahasiswa tambahan, 2 tugas, dan contoh data submission
+        // 6. Akun Mahasiswa Kedua
+        $mahasiswa2 = User::updateOrCreate(
+            ['email' => 'mahasiswa2@celoe.test'],
+            [
+                'name' => 'Siti Nurhaliza',
+                'password' => Hash::make('mahasiswa123'),
+                'role' => 'mahasiswa',
+                'nomor_induk' => '1301210002',
+            ]
+        );
+
+        // 7. Mata Kuliah Kedua (Semester Berbeda)
+        $course2 = MataKuliah::updateOrCreate(
+            ['kode_mk' => 'IF302'],
+            [
+                'nama_mk' => 'Basis Data',
+                'deskripsi' => 'Mata kuliah yang membahas konsep basis data, perancangan ERD, SQL, normalisasi, dan pengelolaan database.',
+                'sks' => 3,
+                'semester' => 'Genap 2026/2027',
+                'dosen_id' => $dosen->id,
+            ]
+        );
+
+        // 8. Mata Kuliah Ketiga (Semester Berbeda)
+        $course3 = MataKuliah::updateOrCreate(
+            ['kode_mk' => 'IF303'],
+            [
+                'nama_mk' => 'Analisis dan Perancangan Sistem Informasi',
+                'deskripsi' => 'Mata kuliah yang membahas analisis kebutuhan, pemodelan proses bisnis, UML, dan perancangan sistem informasi.',
+                'sks' => 3,
+                'semester' => 'Ganjil 2027/2028',
+                'dosen_id' => $dosen->id,
+            ]
+        );
+
+        // 9. Pendaftaran Mahasiswa ke Mata Kuliah
+        $course1->students()->syncWithoutDetaching([
+            $mahasiswa2->id => ['status' => 'approved'],
+        ]);
+
+        $course2->students()->syncWithoutDetaching([
+            $mahasiswa1->id => ['status' => 'approved'],
+            $mahasiswa2->id => ['status' => 'approved'],
+        ]);
+
+        // 10. Tugas Pertama
+        $assignment1 = Assignment::updateOrCreate(
+            [
+                'course_id' => $course1->id,
+                'judul' => 'Praktikum Dasar Laravel',
+            ],
+            [
+                'deskripsi' => 'Buatlah aplikasi sederhana menggunakan Laravel dengan menerapkan konsep MVC, routing, controller, dan Blade Template.',
+                'deadline' => now()->addDays(7),
+            ]
+        );
+
+        // 11. Tugas Kedua
+        $assignment2 = Assignment::updateOrCreate(
+            [
+                'course_id' => $course2->id,
+                'judul' => 'Perancangan Database',
+            ],
+            [
+                'deskripsi' => 'Buatlah rancangan database menggunakan ERD dan implementasikan tabel dengan relasi yang sesuai.',
+                'deadline' => now()->addDays(14),
+            ]
+        );
+
+        // 12. Contoh Pengumpulan Tugas Pertama oleh Mahasiswa
+        Submission::updateOrCreate(
+            [
+                'assignment_id' => $assignment1->id,
+                'user_id' => $mahasiswa1->id,
+            ],
+            [
+                'jawaban' => 'Saya telah menyelesaikan praktikum Laravel dengan membuat routing, controller, model, dan tampilan Blade sesuai instruksi.',
+                'submitted_at' => now(),
+                'nilai' => 85,
+                'catatan_dosen' => 'Pengerjaan sudah baik. Struktur MVC dan routing sudah diterapkan dengan benar.',
+            ]
+        );
+
+        // 13. Contoh Pengumpulan Tugas Pertama oleh Mahasiswa Kedua
+        Submission::updateOrCreate(
+            [
+                'assignment_id' => $assignment1->id,
+                'user_id' => $mahasiswa2->id,
+            ],
+            [
+                'jawaban' => 'Saya telah membuat aplikasi Laravel sederhana dengan menerapkan routing, controller, dan Blade Template.',
+                'submitted_at' => now(),
+                'nilai' => 75,
+                'catatan_dosen' => 'Sudah memenuhi sebagian besar ketentuan. Perlu meningkatkan kerapian kode.',
+            ]
+        );
+
+        // 14. Contoh Pengumpulan Tugas Kedua oleh Mahasiswa
+        Submission::updateOrCreate(
+            [
+                'assignment_id' => $assignment2->id,
+                'user_id' => $mahasiswa1->id,
+            ],
+            [
+                'jawaban' => 'Saya telah membuat ERD dan mengimplementasikan tabel database beserta primary key, foreign key, dan relasinya.',
+                'submitted_at' => now(),
+                'nilai' => 90,
+                'catatan_dosen' => 'Perancangan database sangat baik dan relasi antartabel sudah sesuai.',
+            ]
+        );
     }
 }

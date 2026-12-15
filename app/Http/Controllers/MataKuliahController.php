@@ -20,25 +20,50 @@ class MataKuliahController extends Controller
 
         $user = Auth::user();
         $search = $request->input('search');
+        $semester = $request->input('semester');
+        $sort = $request->input('sort', 'nama_asc');
 
         if ($user->isDosen()) {
             // Dosen mengelola mata kuliah miliknya sendiri
             $query = MataKuliah::where('dosen_id', $user->id);
         } else {
-            // Mahasiswa menjelajahi seluruh katalog mata kuliah yang tersedia di LMS
+            // Mahasiswa menjelajahi seluruh katalog mata kuliah
             $query = MataKuliah::query();
         }
 
+        // Pencarian berdasarkan kode, nama, atau semester
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('kode_mk', 'like', "%{$search}%")
-                  ->orWhere('nama_mk', 'like', "%{$search}%")
-                  ->orWhere('semester', 'like', "%{$search}%");
+                    ->orWhere('nama_mk', 'like', "%{$search}%")
+                    ->orWhere('semester', 'like', "%{$search}%");
             });
         }
 
-        // TODO 4: Tambahkan logika filter berdasarkan parameter 'semester' dan pengurutan berdasarkan parameter 'sort' (nama_asc, nama_desc, sks_desc, sks_asc)
-        $query->orderBy('nama_mk');
+        // Filter berdasarkan semester
+        if ($semester) {
+            $query->where('semester', $semester);
+        }
+
+        // Pengurutan berdasarkan parameter sort
+        switch ($sort) {
+            case 'nama_desc':
+                $query->orderBy('nama_mk', 'desc');
+                break;
+
+            case 'sks_desc':
+                $query->orderBy('sks', 'desc');
+                break;
+
+            case 'sks_asc':
+                $query->orderBy('sks', 'asc');
+                break;
+
+            case 'nama_asc':
+            default:
+                $query->orderBy('nama_mk', 'asc');
+                break;
+        }
 
         $courses = $query->with('dosen')
             ->withCount([
@@ -49,9 +74,17 @@ class MataKuliahController extends Controller
             ->paginate(9)
             ->withQueryString();
 
-        $semesters = MataKuliah::select('semester')->distinct()->pluck('semester');
+        $semesters = MataKuliah::select('semester')
+            ->distinct()
+            ->pluck('semester');
 
-        return view('courses.index', compact('courses', 'semesters'));
+        return view('courses.index', compact(
+            'courses',
+            'semesters',
+            'search',
+            'semester',
+            'sort'
+        ));
     }
 
     public function create(): View|RedirectResponse
@@ -61,6 +94,7 @@ class MataKuliahController extends Controller
         }
 
         $user = Auth::user();
+
         if (!$user->isDosen()) {
             abort(403, 'Akses ditolak. Pembuatan mata kuliah baru hanya dapat dilakukan oleh Dosen.');
         }
@@ -75,6 +109,7 @@ class MataKuliahController extends Controller
         }
 
         $user = Auth::user();
+
         if (!$user->isDosen()) {
             abort(403, 'Akses ditolak. Pembuatan mata kuliah baru hanya dapat dilakukan oleh Dosen.');
         }
@@ -128,8 +163,13 @@ class MataKuliahController extends Controller
         }
 
         // 2. Jika aktor adalah MAHASISWA
-        $studentPivot = $course->students()->where('users.id', $user->id)->first();
-        $enrollmentStatus = $studentPivot ? $studentPivot->pivot->status : 'none';
+        $studentPivot = $course->students()
+            ->where('users.id', $user->id)
+            ->first();
+
+        $enrollmentStatus = $studentPivot
+            ? $studentPivot->pivot->status
+            : 'none';
 
         if ($enrollmentStatus === 'approved') {
             // Mahasiswa resmi: muat materi dan tugas
@@ -142,8 +182,8 @@ class MataKuliahController extends Controller
                 'approvedStudents' => fn($q) => $q->orderBy('name'),
             ]);
         } else {
-            // Mahasiswa pending/rejected/belum daftar: HANYA muat ringkasan dosen & mata kuliah
-            // Cegah loading materi dan tugas agar tidak terekspos ke view
+            // Mahasiswa pending/rejected/belum daftar:
+            // Hanya muat ringkasan dosen dan mata kuliah
             $course->load('dosen');
         }
 
@@ -157,6 +197,7 @@ class MataKuliahController extends Controller
         }
 
         $user = Auth::user();
+
         if (!$user->isDosen() || $course->dosen_id !== $user->id) {
             abort(403, 'Akses ditolak. Anda hanya dapat mengubah mata kuliah yang Anda ampu.');
         }
@@ -171,12 +212,18 @@ class MataKuliahController extends Controller
         }
 
         $user = Auth::user();
+
         if (!$user->isDosen() || $course->dosen_id !== $user->id) {
             abort(403, 'Akses ditolak. Anda hanya dapat mengubah mata kuliah yang Anda ampu.');
         }
 
         $validated = $request->validate([
-            'kode_mk' => ['required', 'string', 'max:20', Rule::unique('courses', 'kode_mk')->ignore($course->id)],
+            'kode_mk' => [
+                'required',
+                'string',
+                'max:20',
+                Rule::unique('courses', 'kode_mk')->ignore($course->id)
+            ],
             'nama_mk' => ['required', 'string', 'max:255'],
             'deskripsi' => ['nullable', 'string', 'max:2000'],
             'sks' => ['required', 'integer', 'between:1,6'],
@@ -203,6 +250,7 @@ class MataKuliahController extends Controller
         }
 
         $user = Auth::user();
+
         if (!$user->isDosen() || $course->dosen_id !== $user->id) {
             abort(403, 'Akses ditolak. Anda hanya dapat menghapus mata kuliah yang Anda ampu.');
         }
@@ -223,11 +271,14 @@ class MataKuliahController extends Controller
         }
 
         $user = Auth::user();
+
         if (!$user->isMahasiswa()) {
             abort(403, 'Akses ditolak. Pengajuan pendaftaran mata kuliah hanya dapat dilakukan oleh Mahasiswa.');
         }
 
-        $existing = $course->students()->where('users.id', $user->id)->first();
+        $existing = $course->students()
+            ->where('users.id', $user->id)
+            ->first();
 
         if ($existing) {
             if ($existing->pivot->status === 'approved') {
@@ -263,6 +314,7 @@ class MataKuliahController extends Controller
         }
 
         $authUser = Auth::user();
+
         if (!$authUser->isDosen() || $course->dosen_id !== $authUser->id) {
             abort(403, 'Akses ditolak. Anda bukan dosen pengampu mata kuliah ini.');
         }
@@ -282,6 +334,7 @@ class MataKuliahController extends Controller
         }
 
         $authUser = Auth::user();
+
         if (!$authUser->isDosen() || $course->dosen_id !== $authUser->id) {
             abort(403, 'Akses ditolak. Anda bukan dosen pengampu mata kuliah ini.');
         }
@@ -301,6 +354,7 @@ class MataKuliahController extends Controller
         }
 
         $authUser = Auth::user();
+
         if (!$authUser->isDosen() || $course->dosen_id !== $authUser->id) {
             abort(403, 'Akses ditolak. Anda bukan dosen pengampu mata kuliah ini.');
         }

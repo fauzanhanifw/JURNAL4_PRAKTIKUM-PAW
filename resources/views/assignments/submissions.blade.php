@@ -12,6 +12,8 @@
 @php
     $gradedSubmissions = $submissions->whereNotNull('nilai');
     $averageScore = $gradedSubmissions->count() > 0 ? round($gradedSubmissions->avg('nilai'), 1) : null;
+    $totalStudents = $students->count();
+    $totalSubmissions = $submissions->count();
 @endphp
 
 <!-- Header Penugasan -->
@@ -34,8 +36,10 @@
         </div>
 
         <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-            
-            {{-- TODO 7b: Tambahkan tombol Export CSV yang mengarah ke route('assignments.export-csv', $assignment) --}}
+            {{-- Tombol Export CSV --}}
+            <a href="{{ route('assignments.export-csv', $assignment) }}" class="btn btn-primary btn-sm">
+                Export CSV
+            </a>
 
             <a href="{{ route('assignments.edit', $assignment->id) }}" class="btn btn-secondary btn-sm">
                 Edit Tugas
@@ -50,7 +54,51 @@
 </div>
 
 <!-- Statistik Pengumpulan & Nilai -->
-{{-- TODO 7a: Tampilkan kartu ringkasan Total Mahasiswa, Jumlah Mengumpulkan, dan Rata-rata Nilai --}}
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+
+    <div class="card">
+        <div class="card-body">
+            <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;">
+                Total Mahasiswa
+            </div>
+            <div style="font-size: 1.75rem; font-weight: 700; color: var(--text-main);">
+                {{ $totalStudents }}
+            </div>
+            <div style="font-size: 0.8rem; color: var(--text-muted);">
+                Mahasiswa terdaftar resmi
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;">
+                Jumlah Mengumpulkan
+            </div>
+            <div style="font-size: 1.75rem; font-weight: 700; color: #059669;">
+                {{ $totalSubmissions }}
+            </div>
+            <div style="font-size: 0.8rem; color: var(--text-muted);">
+                Dari {{ $totalStudents }} mahasiswa
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;">
+                Rata-rata Nilai
+            </div>
+            <div style="font-size: 1.75rem; font-weight: 700; color: var(--tel-red);">
+                {{ $averageScore !== null ? $averageScore : '-' }}
+            </div>
+            <div style="font-size: 0.8rem; color: var(--text-muted);">
+                Dari {{ $gradedSubmissions->count() }} submission yang dinilai
+            </div>
+        </div>
+    </div>
+
+</div>
 
 <!-- Daftar Pengumpulan Mahasiswa -->
 <div class="card">
@@ -87,13 +135,16 @@
                             @endphp
                             <tr>
                                 <td style="color: var(--text-muted); font-size: 0.875rem;">{{ $index + 1 }}</td>
+
                                 <td>
                                     <div style="font-weight: 600; color: var(--text-main);">{{ $student->name }}</div>
                                     <div style="font-size: 0.8rem; color: var(--text-muted);">{{ $student->email }}</div>
                                 </td>
+
                                 <td>
                                     <span class="code-pill">{{ $student->nomor_induk ?? '-' }}</span>
                                 </td>
+
                                 <td>
                                     @if($sub)
                                         <div style="color: #059669; font-weight: 600; font-size: 0.8125rem;">Sudah Mengumpulkan</div>
@@ -115,6 +166,7 @@
                                         <span style="color: #d97706; font-weight: 600; font-size: 0.8125rem;">Belum Mengumpulkan</span>
                                     @endif
                                 </td>
+
                                 <td>
                                     @if($sub)
                                         <details style="cursor: pointer;">
@@ -127,10 +179,49 @@
                                         <span style="font-size: 0.85rem; color: var(--text-muted); font-style: italic;">Tidak ada kiriman</span>
                                     @endif
                                 </td>
+
                                 <td>
                                     @if($sub)
-                                        {{-- TODO 7c: Tambahkan form PATCH untuk input nilai (0-100) dan catatan_dosen pada setiap mahasiswa yang sudah mengumpulkan --}}
-                                        <span style="font-size: 0.8rem; color: var(--text-muted);">Form penilaian belum diimplementasikan</span>
+                                        {{-- Form penilaian dosen --}}
+                                        <form action="{{ route('submissions.grade', $sub->id) }}" method="POST">
+                                            @csrf
+                                            @method('PATCH')
+
+                                            <div style="margin-bottom: 0.75rem;">
+                                                <label for="nilai_{{ $sub->id }}" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem;">
+                                                    Nilai (0-100)
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    id="nilai_{{ $sub->id }}"
+                                                    name="nilai"
+                                                    class="form-control"
+                                                    min="0"
+                                                    max="100"
+                                                    step="1"
+                                                    value="{{ old('nilai', $sub->nilai) }}"
+                                                    required
+                                                >
+                                            </div>
+
+                                            <div style="margin-bottom: 0.75rem;">
+                                                <label for="catatan_{{ $sub->id }}" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem;">
+                                                    Catatan Dosen
+                                                </label>
+                                                <textarea
+                                                    id="catatan_{{ $sub->id }}"
+                                                    name="catatan_dosen"
+                                                    class="form-control"
+                                                    rows="3"
+                                                    maxlength="1000"
+                                                    placeholder="Masukkan catatan atau feedback..."
+                                                >{{ old('catatan_dosen', $sub->catatan_dosen) }}</textarea>
+                                            </div>
+
+                                            <button type="submit" class="btn btn-primary btn-sm">
+                                                Simpan Nilai
+                                            </button>
+                                        </form>
                                     @else
                                         <span style="font-size: 0.8rem; color: var(--text-muted);">&mdash;</span>
                                     @endif
